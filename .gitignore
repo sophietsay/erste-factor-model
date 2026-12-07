@@ -23,3 +23,4 @@ venv/
 
 # Notebook outputs (contain Erste data)
 notebooks/Data/
+notebooks/output/
