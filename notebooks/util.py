@@ -106,7 +106,7 @@ def special_cagr(df, step=60):
         CAGR with special sign-change handling
     """
     # Calculate percentage change vertically (row-wise for columns)
-    cagr = (df / df.shift(step)) ** (1 / (-step / 12)) - 1
+    cagr = (df / df.shift(step)) ** (1 / (step / 12)) - 1
 
     # Get current and previous values to compare signs
     current = df
