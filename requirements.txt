@@ -1,5 +1,5 @@
 numpy
-pandas
+pandas<3        # Erste code is written for pandas 2 (pandas 3 string dtype breaks 01)
 pyarrow
 scipy
 statsmodels
