@@ -39,10 +39,18 @@ def special_pctchg(df, step=12):
     """
     Calculate percentage change for dataframe columns with special sign-change logic.
 
-    If consecutive values have a sign change:
-    - First positive, second negative -> 1
-    - First negative, second positive -> -1
-    - First negative, second negative -> min(pct_chg, 1)
+    The change is divided by the ABSOLUTE previous value, so a positive result
+    always means "improved" and a negative one "got worse", also when the
+    previous value is negative (e.g. a loss shrinking from -5 to -2 is +60%).
+
+    Sign changes (growth is not meaningful there, values are capped):
+    - First positive, second negative (e.g. profit -> loss) -> -1 (got worse)
+    - First negative, second positive (e.g. loss -> profit) -> +1 (improved)
+    - First negative, second negative -> clipped to [-1, 1]
+
+    Bug fix (team, Dec 2026): Erste's original divided by the signed previous
+    value and assigned +1 to pos->neg and -1 to neg->pos, i.e. a profit turning
+    into a loss looked like maximum growth.
 
     Parameters
     ----------
@@ -54,8 +62,8 @@ def special_pctchg(df, step=12):
     pd.DataFrame
         Percentage change with special sign-change handling
     """
-    # Calculate percentage change vertically (row-wise for columns)
-    pct_chg = df.pct_change(periods=step, fill_method=None)
+    # Change relative to the absolute previous value (sign = better / worse)
+    pct_chg = (df - df.shift(step)) / df.shift(step).abs()
 
     # Get current and previous values to compare signs
     current = df
@@ -77,9 +85,9 @@ def special_pctchg(df, step=12):
     small_to_x = (np.abs(previous) < threshold)
 
     # Apply special logic
-    pct_chg[pos_to_neg] = 1  # Assign 1 for pos to neg
-    pct_chg[neg_to_pos] = -1  # Assign -1 for neg to pos
-    pct_chg[neg_to_neg] = np.minimum(pct_chg[neg_to_neg], 1)  # Assign max 1 for neg to neg
+    pct_chg[pos_to_neg] = -1  # pos to neg: got worse -> -100%
+    pct_chg[neg_to_pos] = 1  # neg to pos: improved -> +100%
+    pct_chg[neg_to_neg] = pct_chg[neg_to_neg].clip(-1, 1)  # neg to neg: cap at +/-100%
     pct_chg[x_to_small] = 0  # Assign 0 for very small values in numerator
     pct_chg[small_to_x] = np.abs(pct_chg[small_to_x])  # ensure that the sign is positive for very small values in denominator
 
@@ -90,10 +98,17 @@ def special_cagr(df, step=60):
     """
     Calculate cagr for dataframe columns with special sign-change logic.
 
-    If consecutive values have a sign change:
-    - First positive, second negative -> 1
-    - First negative, second positive -> -1
-    - First negative, second negative -> min(cagr, 1)
+    CAGR = (current / previous) ** (1 / years) - 1, with years = step / 12.
+
+    Sign changes (CAGR is not defined there, values are capped):
+    - First positive, second negative (e.g. profit -> loss) -> -1 (got worse)
+    - First negative, second positive (e.g. loss -> profit) -> +1 (improved)
+    - First negative, second negative -> sign flipped, so that a growing loss
+      is negative and a shrinking loss positive, then clipped to [-1, 1]
+
+    Bug fixes (team, Dec 2026): Erste's original used the exponent
+    -1 / years (every CAGR had the wrong sign) and assigned +1 to pos->neg
+    and -1 to neg->pos.
 
     Parameters
     ----------
@@ -128,9 +143,9 @@ def special_cagr(df, step=60):
     small_to_x = (np.abs(previous) < threshold)
 
     # Apply special logic
-    cagr[pos_to_neg] = 1  # Assign 1 for pos to neg
-    cagr[neg_to_pos] = -1  # Assign -1 for neg to pos
-    cagr[neg_to_neg] = np.minimum(cagr[neg_to_neg], 1)  # Assign max 1 for neg to neg
+    cagr[pos_to_neg] = -1  # pos to neg: got worse -> -100%
+    cagr[neg_to_pos] = 1  # neg to pos: improved -> +100%
+    cagr[neg_to_neg] = (-cagr[neg_to_neg]).clip(-1, 1)  # neg to neg: ratio > 1 means the loss grew -> negative
     cagr[x_to_small] = 0  # Assign 0 for very small values in numerator
     cagr[small_to_x] = np.abs(cagr[small_to_x])  # ensure that the sign is positive for very small values in denominator
 

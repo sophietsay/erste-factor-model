@@ -8,3 +8,5 @@ lightgbm
 matplotlib
 jupyter
 sqlalchemy
+openpyxl
+missingno
